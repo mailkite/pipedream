@@ -292,6 +292,19 @@ describe("listBackfillRows — bounds", () => {
     assert.equal(h.listCalls[0].before, undefined, "the first page takes no cursor");
   });
 
+  it("narrows every page to this domain with the API's `search` filter", async () => {
+    // `search` is the only server-side filter `/api/messages` offers, and the account's other
+    // mail is what fills a page without yielding events. Without it, a burst of unrelated mail
+    // can consume the whole page budget before any of this domain's mail is reached.
+    const h = harness({
+      pages: [
+        rows(3),
+      ],
+    });
+    await h.listBackfillRows();
+    assert.equal(h.listCalls[0].search, `@${DOMAIN}`);
+  });
+
   it("pages on a cursor that keeps rows sharing the boundary millisecond", async () => {
     // `before` is exclusive: paging on the last row's own timestamp silently drops every
     // other message that arrived in that same millisecond. `+1` re-reads the boundary row

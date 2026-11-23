@@ -443,6 +443,14 @@ describe("scheduledAt", () => {
     assert.throws(() => normalizeScheduledAt(NaN), /must be a finite time/);
     assert.throws(() => normalizeScheduledAt(Infinity), /must be a finite time/);
   });
+
+  it("rejects a digit-only string that overflows to Infinity", () => {
+    // 309 nines is a valid `/^\d+$/` and `Number()` turns it into Infinity, which
+    // JSON.stringify writes as null — the API would read that as "no schedule" and send now.
+    const overflow = "9".repeat(309);
+    assert.equal(Number(overflow), Infinity);
+    assert.throws(() => normalizeScheduledAt(overflow), /must be a finite time/);
+  });
 });
 
 describe("$summary (A5)", () => {
