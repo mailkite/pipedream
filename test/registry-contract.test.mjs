@@ -15,12 +15,16 @@ import {
 import source from "../components/mailkite/sources/email-received-instant/email-received-instant.mjs";
 import action from "../components/mailkite/actions/send-email/send-email.mjs";
 import listTemplates from "../components/mailkite/actions/list-templates/list-templates.mjs";
+import listDomains from "../components/mailkite/actions/list-domains/list-domains.mjs";
+import listMessages from "../components/mailkite/actions/list-messages/list-messages.mjs";
 import sampleEmit from "../components/mailkite/sources/email-received-instant/test-event.mjs";
 
 const APP = "mailkite";
 const SOURCE_DIR = "components/mailkite/sources/email-received-instant";
 const ACTION_DIR = "components/mailkite/actions/send-email";
 const LIST_TEMPLATES_DIR = "components/mailkite/actions/list-templates";
+const LIST_DOMAINS_DIR = "components/mailkite/actions/list-domains";
+const LIST_MESSAGES_DIR = "components/mailkite/actions/list-messages";
 
 /**
  * Assert a component's key matches the folder and file it lives in — "the name of the folder
@@ -60,6 +64,14 @@ describe("component keys (B1)", () => {
   it("names the List Templates action after its key", () => {
     assertKeyMatchesPath(listTemplates, LIST_TEMPLATES_DIR);
   });
+
+  it("names the List Domains action after its key", () => {
+    assertKeyMatchesPath(listDomains, LIST_DOMAINS_DIR);
+  });
+
+  it("names the List Messages action after its key", () => {
+    assertKeyMatchesPath(listMessages, LIST_MESSAGES_DIR);
+  });
 });
 
 describe("action metadata", () => {
@@ -74,6 +86,14 @@ describe("action metadata", () => {
     [
       "List Templates",
       listTemplates,
+    ],
+    [
+      "List Domains",
+      listDomains,
+    ],
+    [
+      "List Messages",
+      listMessages,
     ],
   ]) {
     it(`declares all three hints on ${label}`, () => {
@@ -110,6 +130,18 @@ describe("action metadata", () => {
     assert.equal(listTemplates.annotations.readOnlyHint, true);
     assert.equal(listTemplates.annotations.destructiveHint, false);
     assert.equal(listTemplates.annotations.openWorldHint, true);
+  });
+
+  it("marks List Domains as read-only", () => {
+    assert.equal(listDomains.annotations.readOnlyHint, true);
+    assert.equal(listDomains.annotations.destructiveHint, false);
+    assert.equal(listDomains.annotations.openWorldHint, true);
+  });
+
+  it("marks List Messages as read-only", () => {
+    assert.equal(listMessages.annotations.readOnlyHint, true);
+    assert.equal(listMessages.annotations.destructiveHint, false);
+    assert.equal(listMessages.annotations.openWorldHint, true);
   });
 });
 

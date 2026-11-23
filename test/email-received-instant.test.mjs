@@ -10,6 +10,7 @@ import {
 } from "node:test";
 
 import source, { FRESHNESS_MS } from "../components/mailkite/sources/email-received-instant/email-received-instant.mjs";
+import { verifySignature } from "../components/mailkite/common/utils.mjs";
 import sampleEmit from "../components/mailkite/sources/email-received-instant/test-event.mjs";
 
 const SECRET = "whsec_0123456789abcdef0123456789abcdef";
@@ -40,9 +41,6 @@ function sign(body, {
   };
 }
 
-const {
-  verifySignature,
-} = source.methods;
 const RAW = JSON.stringify(sampleEmit);
 
 describe("verifySignature — authenticity", () => {
@@ -500,10 +498,11 @@ const ENDPOINT = "https://example.m.pipedream.net";
  * @param {string|null} [opts.domainUrl] - What `getDomain()` reports as the route's URL.
  * @param {object} [opts.db] - Seed values for `$.service.db`.
  * @param {string} [opts.getDomainError] - Make `getDomain()` throw with this message.
+ * @param {number} [opts.getDomainStatus] - HTTP status to attach to that error, if any.
  * @returns {object} Harness.
  */
 function lifecycleHarness({
-  domainUrl = ENDPOINT, db = {}, getDomainError,
+  domainUrl = ENDPOINT, db = {}, getDomainError, getDomainStatus,
 } = {}) {
   const calls = [];
   const store = {
@@ -511,6 +510,7 @@ function lifecycleHarness({
   };
   let currentUrl = domainUrl;
   const ctx = {
+    ...source.methods,
     domainId: "dom_9f21",
     http: {
       endpoint: ENDPOINT,
@@ -527,7 +527,11 @@ function lifecycleHarness({
           op: "getDomain",
           ...args,
         });
-        if (getDomainError) throw new Error(getDomainError);
+        if (getDomainError) {
+          const err = new Error(getDomainError);
+          if (getDomainStatus) err.response = { status: getDomainStatus };
+          throw err;
+        }
         return {
           id: args.domainId,
           webhookUrl: currentUrl,
@@ -661,9 +665,10 @@ describe("hooks — the webhook route lifecycle", () => {
     assert.match(logs.join("\n"), /no longer points at this source/);
   });
 
-  it("skips cleanup without throwing when the domain cannot be read", async () => {
+  it("skips cleanup without throwing when the domain is gone (4xx)", async () => {
     const h = lifecycleHarness({
       getDomainError: "404 Not Found",
+      getDomainStatus: 404,
       db: {
         webhookUrl: ENDPOINT,
       },
@@ -676,5 +681,28 @@ describe("hooks — the webhook route lifecycle", () => {
     assert.equal(h.calls.some((c) => c.op === "setWebhook"), false);
     assert.equal(h.calls.some((c) => c.op === "deleteWebhook"), false);
     assert.match(logs.join("\n"), /404 Not Found/);
+  });
+
+  it("propagates a transient read failure so deactivation is retried", async () => {
+    for (const status of [
+      500,
+      503,
+      429,
+      undefined,
+    ]) {
+      const h = lifecycleHarness({
+        getDomainError: "upstream unavailable",
+        getDomainStatus: status,
+        db: {
+          webhookUrl: ENDPOINT,
+        },
+      });
+      await assert.rejects(
+        () => h.deactivate(),
+        /upstream unavailable/,
+        `status ${status} is retryable, so deactivate() must not report success`,
+      );
+      assert.equal(h.calls.some((c) => c.op === "deleteWebhook"), false);
+    }
   });
 });

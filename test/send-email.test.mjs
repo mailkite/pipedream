@@ -25,11 +25,14 @@ import {
 
 import action, {
   buildSendPayload,
+} from "../components/mailkite/actions/send-email/send-email.mjs";
+import {
   normalizeHeaders,
   normalizeScheduledAt,
+  normalizeTemplateData,
   parseAttachments,
   summarize,
-} from "../components/mailkite/actions/send-email/send-email.mjs";
+} from "../components/mailkite/common/utils.mjs";
 
 // Every property `sdks/spec/schemas/send-request.json` declares. The schema is
 // `additionalProperties: false`, so this is the complete set of legal payload keys.
@@ -450,6 +453,52 @@ describe("scheduledAt", () => {
     const overflow = "9".repeat(309);
     assert.equal(Number(overflow), Infinity);
     assert.throws(() => normalizeScheduledAt(overflow), /must be a finite time/);
+  });
+});
+
+describe("templateData", () => {
+  it("passes an object through unchanged", () => {
+    const data = {
+      firstname: "Jane",
+      orderId: "1042",
+    };
+    assert.equal(normalizeTemplateData(data), data);
+    assert.deepEqual(buildSendPayload({
+      ...MINIMAL,
+      templateData: data,
+    }).templateData, data);
+  });
+
+  it("parses a JSON-string prop, which is what an expression yields", () => {
+    assert.deepEqual(normalizeTemplateData('{"firstname":"Jane"}'), {
+      firstname: "Jane",
+    });
+    assert.deepEqual(buildSendPayload({
+      ...MINIMAL,
+      templateData: '{"firstname":"Jane"}',
+    }).templateData, {
+      firstname: "Jane",
+    });
+  });
+
+  it("rejects invalid JSON, arrays, and scalars before the request", () => {
+    for (const bad of [
+      "{not json",
+      "[1,2]",
+      "42",
+      "null",
+    ]) {
+      assert.throws(
+        () => normalizeTemplateData(bad),
+        /Template Data must be/,
+        `templateData ${bad} must be rejected`,
+      );
+    }
+  });
+
+  it("treats unset as unset", () => {
+    assert.equal(normalizeTemplateData(undefined), undefined);
+    assert.equal(normalizeTemplateData(null), undefined);
   });
 });
 
