@@ -211,6 +211,20 @@ describe("sample event vs. the published payload contract (A4)", () => {
     }
   });
 
+  it("shows threadId as a Message-ID, or null", () => {
+    // `threadId` is the conversation root — the message's In-Reply-To/References root, falling
+    // back to its own Message-ID — and **Send Email** copies it verbatim into `In-Reply-To` and
+    // `References`. A made-up handle (`thr_…`) would render an invalid header, so the sample
+    // must show either a real Message-ID or null.
+    if (sampleEmit.threadId === null) return;
+    assert.equal(typeof sampleEmit.threadId, "string");
+    assert.match(
+      sampleEmit.threadId,
+      /^<[^<>@\s]+@[^<>@\s]+>$/,
+      "threadId must be a Message-ID (`<local@host>`), not a MailKite handle",
+    );
+  });
+
   it("scores all four auth verdicts", () => {
     assert.deepEqual(Object.keys(sampleEmit.auth).sort(), [
       "dkim",
