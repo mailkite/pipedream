@@ -462,7 +462,22 @@ describe("run() — absent bodyRaw (C2)", () => {
     assert.equal(h.emitted.length, 1, "the happy path is unchanged");
   });
 
-  it("does not gate on bodyRaw when no secret is configured", async () => {
+  it("drops a delivery when no secret is configured", async () => {
+    const h = harness();
+    const logs = [];
+    mock.method(console, "log", (msg) => logs.push(msg));
+    await h.run(delivery({
+      header: sign(RAW).header,
+    }));
+    mock.restoreAll();
+
+    // A valid signature is not enough when there is no secret to check it against: emitting
+    // would mean the source never verified anything. Fail closed.
+    assert.equal(h.emitted.length, 0);
+    assert.match(logs[0], /no webhook signing secret/);
+  });
+
+  it("drops a delivery when both the secret and bodyRaw are missing", async () => {
     const h = harness();
     const logs = [];
     mock.method(console, "log", (msg) => logs.push(msg));
@@ -471,10 +486,8 @@ describe("run() — absent bodyRaw (C2)", () => {
     }));
     mock.restoreAll();
 
-    // With no secret there is nothing to verify, so the delivery passes through. The gate
-    // only guards the verification path; it does not change this.
-    assert.equal(h.emitted.length, 1);
-    assert.equal(logs.length, 0);
+    assert.equal(h.emitted.length, 0);
+    assert.match(logs[0], /no webhook signing secret/);
   });
 });
 
